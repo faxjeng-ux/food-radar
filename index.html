@@ -95,6 +95,18 @@
         <span class="font-bold text-rose-300">全聯</span>
         <span id="statusPx">偵測中</span>
       </div>
+
+      <!-- 萊爾富 惜福食堂 狀態膠囊 -->
+      <div id="pillHi" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-teal-500/20 border border-teal-400/30 text-[11px] font-medium text-teal-100">
+        <span class="font-bold text-teal-300">萊爾富</span>
+        <span id="statusHi">偵測中</span>
+      </div>
+
+      <!-- OKmart 午後6折 狀態膠囊 -->
+      <div id="pillOk" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-[11px] font-medium text-blue-100">
+        <span class="font-bold text-blue-300">OK</span>
+        <span id="statusOk">偵測中</span>
+      </div>
     </div>
   </header>
 
@@ -111,6 +123,8 @@
           <button data-filter="7-ELEVEN" class="filter-chip shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 transition active:scale-95">7-ELEVEN</button>
           <button data-filter="FamilyMart" class="filter-chip shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 transition active:scale-95">全家</button>
           <button data-filter="PXMart" class="filter-chip shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 transition active:scale-95">全聯</button>
+          <button data-filter="HiLife" class="filter-chip shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 transition active:scale-95">萊爾富</button>
+          <button data-filter="OKmart" class="filter-chip shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 transition active:scale-95">OKmart</button>
           <button data-filter="飯糰" class="filter-chip shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 transition active:scale-95">飯糰</button>
           <button data-filter="便當" class="filter-chip shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 transition active:scale-95">便當</button>
           <button data-filter="麵食" class="filter-chip shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 transition active:scale-95">麵食</button>
@@ -508,6 +522,32 @@
           { name: "即期肉類（展示）", category: "肉類", count: 3, price: null, orig: null, label: "8折" },
           { name: "調理熟食（展示）", category: "便當", count: 2, price: null, orig: null, label: "6折" }
         ]
+      },
+      {
+        id: "hi-luzhu-demo",
+        brand: "HiLife",
+        name: "萊爾富 路竹店（展示）",
+        address: "高雄市路竹區（展示資料，惜福食堂庫存請至門市查看貼標）",
+        hours: "24H",
+        lat: 22.8552,
+        lng: 120.2592,
+        items: [
+          { name: "惜福飯糰（展示）", category: "飯糰", count: 3, price: null, orig: null, label: "7折" },
+          { name: "惜福便當（展示）", category: "便當", count: 2, price: null, orig: null, label: "7折" }
+        ]
+      },
+      {
+        id: "ok-luzhu-demo",
+        brand: "OKmart",
+        name: "OKmart 路竹店（展示）",
+        address: "高雄市路竹區（展示資料，午後6折庫存請至門市查看貼標）",
+        hours: "24H",
+        lat: 22.8592,
+        lng: 120.2668,
+        items: [
+          { name: "即期便當（展示）", category: "便當", count: 2, price: null, orig: null, label: "6折" },
+          { name: "即期麵包（展示）", category: "麵包", count: 4, price: null, orig: null, label: "6折" }
+        ]
       }
     ];
 
@@ -604,6 +644,15 @@
       if (sp) {
         sp.textContent = h >= 18 && h < 22 ? "惜食 6/8折中" : "18:00 惜食";
       }
+
+      // 萊爾富 惜福食堂 17:00–24:00 7折（門市貼標，無即時庫存查詢）
+      const sh = document.getElementById("statusHi");
+      if (sh) sh.textContent = h >= 17 ? "惜福 7折中" : "17:00 7折";
+
+      // OKmart 午後6折惜食光 16:30–23:00（門市貼標，無即時庫存查詢）
+      const minute = parseInt(timeStr.split(":")[1], 10) || 0;
+      const so = document.getElementById("statusOk");
+      if (so) so.textContent = (h > 16 || (h === 16 && minute >= 30)) && h < 23 ? "午後 6折中" : "16:30 6折";
     }
 
     // =========================================================
@@ -645,7 +694,7 @@
         .map((store) => {
           const distM = haversineMeters(state.userLat, state.userLng, store.lat, store.lng);
           const matchingItems = (store.items || []).filter((item) => {
-            if (f === "ALL" || f === "7-ELEVEN" || f === "FamilyMart" || f === "PXMart") return true;
+            if (["ALL", "7-ELEVEN", "FamilyMart", "PXMart", "HiLife", "OKmart"].includes(f)) return true;
             return item.category === f || item.name.includes(f);
           });
           const hasFav = matchingItems.some((item) => isFavoriteItem(item.name));
@@ -653,8 +702,9 @@
         })
         .filter((s) => {
           if (s.distM > maxM) return false;
-          if ((f === "7-ELEVEN" || f === "FamilyMart" || f === "PXMart") && s.brand !== f) return false;
-          if (f !== "ALL" && f !== "7-ELEVEN" && f !== "FamilyMart" && f !== "PXMart" && s.matchingItems.length === 0) return false;
+          const brandFilters = ["7-ELEVEN", "FamilyMart", "PXMart", "HiLife", "OKmart"];
+          if (brandFilters.includes(f) && s.brand !== f) return false;
+          if (f !== "ALL" && !brandFilters.includes(f) && s.matchingItems.length === 0) return false;
           return true;
         })
         .sort((a, b) => a.distM - b.distM);
@@ -678,14 +728,20 @@
         .map((s) => {
           const isSeven = s.brand === "7-ELEVEN";
           const isPx = s.brand === "PXMart";
-          // 左側品牌色條：7-ELEVEN 橘綠 / 全家 藍綠 / 全聯 紅藍
+          const isHi = s.brand === "HiLife";
+          const isOk = s.brand === "OKmart";
+          // 左側品牌色條：7-ELEVEN 橘綠 / 全家 藍綠 / 全聯 紅藍 / 萊爾富 青綠 / OK 藍紅
           const stripeClass = isSeven
             ? "bg-gradient-to-b from-orange-500 via-orange-500 to-emerald-500"
             : isPx
               ? "bg-gradient-to-b from-rose-600 via-rose-600 to-sky-600"
-              : "bg-gradient-to-b from-sky-500 via-sky-500 to-emerald-500";
-          const brandTextClass = isSeven ? "text-orange-700 bg-orange-50" : isPx ? "text-rose-700 bg-rose-50" : "text-sky-700 bg-sky-50";
-          const brandLabel = isSeven ? "7-ELEVEN" : isPx ? "全聯" : "全家";
+              : isHi
+                ? "bg-gradient-to-b from-teal-500 via-teal-500 to-emerald-500"
+                : isOk
+                  ? "bg-gradient-to-b from-blue-600 via-blue-600 to-rose-500"
+                  : "bg-gradient-to-b from-sky-500 via-sky-500 to-emerald-500";
+          const brandTextClass = isSeven ? "text-orange-700 bg-orange-50" : isPx ? "text-rose-700 bg-rose-50" : isHi ? "text-teal-700 bg-teal-50" : isOk ? "text-blue-700 bg-blue-50" : "text-sky-700 bg-sky-50";
+          const brandLabel = isSeven ? "7-ELEVEN" : isPx ? "全聯" : isHi ? "萊爾富" : isOk ? "OKmart" : "全家";
           const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
           const isExpanded = state.expandedIds.has(s.id);
 
@@ -822,10 +878,12 @@
       stores.forEach((s) => {
         const isSeven = s.brand === "7-ELEVEN";
         const isPx = s.brand === "PXMart";
-        const bg = isSeven ? "bg-orange-500" : isPx ? "bg-rose-600" : "bg-sky-500";
+        const isHi = s.brand === "HiLife";
+        const isOk = s.brand === "OKmart";
+        const bg = isSeven ? "bg-orange-500" : isPx ? "bg-rose-600" : isHi ? "bg-teal-500" : isOk ? "bg-blue-600" : "bg-sky-500";
         const icon = L.divIcon({
           className: "",
-          html: `<div class="store-pin ${bg} ${s.hasFav ? "has-fav" : ""}">${isSeven ? "7-11" : isPx ? "全聯" : "全家"}</div>`,
+          html: `<div class="store-pin ${bg} ${s.hasFav ? "has-fav" : ""}">${isSeven ? "7-11" : isPx ? "全聯" : isHi ? "萊爾富" : isOk ? "OK" : "全家"}</div>`,
           iconSize: [34, 34],
           iconAnchor: [17, 17]
         });
@@ -839,6 +897,8 @@
     function openBottomSheet(s) {
       const isSeven = s.brand === "7-ELEVEN";
       const isPx = s.brand === "PXMart";
+      const isHi = s.brand === "HiLife";
+      const isOk = s.brand === "OKmart";
       const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
       const pills = s.matchingItems
         .map((item) => {
@@ -851,7 +911,7 @@
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
             <div class="flex items-center gap-1.5">
-              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isSeven ? "bg-orange-100 text-orange-800" : isPx ? "bg-rose-100 text-rose-800" : "bg-sky-100 text-sky-800"}">${isSeven ? "7-ELEVEN" : isPx ? "全聯" : "全家"}</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isSeven ? "bg-orange-100 text-orange-800" : isPx ? "bg-rose-100 text-rose-800" : isHi ? "bg-teal-100 text-teal-800" : isOk ? "bg-blue-100 text-blue-800" : "bg-sky-100 text-sky-800"}">${isSeven ? "7-ELEVEN" : isPx ? "全聯" : isHi ? "萊爾富" : isOk ? "OKmart" : "全家"}</span>
               <span class="text-xs font-bold text-emerald-700">${formatDist(s.distM)}</span>
             </div>
             <div class="text-base font-bold text-slate-900 mt-1">${s.name}</div>

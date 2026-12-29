@@ -1,6 +1,6 @@
 # 即期美食雷達 (food-radar)
 
-專為手機單手操作設計的 **7-ELEVEN（i珍食）**、**全家便利商店（友善食光）** 與 **全聯（惜食地圖）** 即期鮮食雷達單頁網頁應用程式（SPA）。
+專為手機單手操作設計的 **7-ELEVEN（i珍食）**、**全家便利商店（友善食光）** 與 **全聯（惜食地圖）**、**萊爾富（惜福食堂）** 與 **OKmart（午後6折惜食光）** 即期鮮食雷達單頁網頁應用程式（SPA）。
 
 線上版：https://faxjeng-food-radar.netlify.app
 
@@ -119,8 +119,10 @@ npx serve . -l 8080
 | 全家 友善食光 | ✅ 即時 | `POST stamp.family.com.tw/api/maps/MapProductInfo`，免 Token，回傳附近門市＋品項庫存 |
 | 7-ELEVEN i珍食 | ⏳ 待憑證 | `lovefood.openpoint.com.tw/LoveFood/api/`，需 `MID_V` 換 Token。把 MID_V 設在 Netlify 環境變數 `MID_V`（Site settings → Environment variables）即可啟用，程式已寫好；切勿把 MID_V 寫進程式碼或公開倉庫。MID_V 會隨官方更新失效，需重新取得 |
 | 全聯 惜食地圖 | 📱 App 限定 | 僅在 PX Pay App 內（每日 18:00–22:00、6 折/8 折、六大生鮮類），無公開 Web API。頁面已加入全聯品牌、篩選與時段狀態，庫存請開 PX Pay 查詢；`sources.pxmart` 回傳 `app_only` |
+| 萊爾富 惜福食堂 | 🏪 門市貼標 | 每日 17:00–24:00、7 折，無即時庫存 API／地圖。頁面已加入品牌、篩選與時段狀態；`sources.hilife` 回傳 `in_store_only` |
+| OKmart 午後6折惜食光 | 🏪 門市貼標 | 每日 16:30–23:00、6 折，無即時庫存 API／地圖。頁面已加入品牌、篩選與時段狀態；`sources.okmart` 回傳 `in_store_only` |
 
 回傳格式：`{ updatedAt, center, sources: { family, seven, pxmart }, stores: [...] }`，
-stores 與前端一致（`brand`: `7-ELEVEN` / `FamilyMart` / `PXMart`）。
+stores 與前端一致（`brand`: `7-ELEVEN` / `FamilyMart` / `PXMart` / `HiLife` / `OKmart`）。
 
 > 以上皆為非官方公開介面，可能隨官方更新而失效；請勿高頻查詢，庫存以門市現場為準。

@@ -17,6 +17,9 @@
 // - 全聯 惜食地圖：僅在 PX Pay App 內（每日 18:00–22:00），無公開 Web API，
 //   sources.pxmart 標示 app_only；前端顯示品牌入口與時段，庫存需在 App 查詢。
 //   未來若取得授權或抓包確認 endpoint，再在此新增 fetchPxStores 並改狀態。
+// - 萊爾富 惜福食堂（17:00–24:00、7折）與 OKmart 午後6折惜食光
+//   （16:30–23:00、6折）：皆無即時庫存 API／地圖，門市貼標為主，
+//   sources 標示 in_store_only；前端顯示品牌入口與時段。
 
 const CORS_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
@@ -281,7 +284,7 @@ export async function handler(event) {
   const safeRadius =
     Number.isFinite(radiusNum) && radiusNum > 0 ? Math.min(radiusNum, 10000) : 2000;
 
-  const sources = { family: "ok", seven: "ok", pxmart: "app_only" };
+  const sources = { family: "ok", seven: "ok", pxmart: "app_only", hilife: "in_store_only", okmart: "in_store_only" };
   const jobs = [
     fetchFamilyStores(latNum, lngNum, safeRadius).catch((e) => {
       sources.family = `error: ${e.message}`;
