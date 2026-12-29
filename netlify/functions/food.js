@@ -20,6 +20,10 @@
 // - 萊爾富 惜福食堂（17:00–24:00、7折）與 OKmart 午後6折惜食光
 //   （16:30–23:00、6折）：皆無即時庫存 API／地圖，門市貼標為主，
 //   sources 標示 in_store_only；前端顯示品牌入口與時段。
+// - 靜態門市位置（7-ELEVEN／全聯／萊爾富／OKmart）：OpenStreetMap
+//   Overpass API 依座標查詢附近門市（名稱、地址、座標），無庫存品項，
+//   以 note 標示查詢方式。7-ELEVEN 設定 MID_V 後改用即時庫存，
+//   靜態門市自動退場；即時失敗時以靜態門市 fallback。
 
 const CORS_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
@@ -253,6 +257,98 @@ async function fetchSevenStores(lat, lng, radius, midV) {
   return stores;
 }
 
+
+/* ---------------- 靜態門市位置（OpenStreetMap） ---------------- */
+const STATIC_BRANDS = [
+  {
+    brand: "7-ELEVEN",
+    match: /7-?eleven|統一超商/i,
+    label: "65折",
+    note: "i珍食 10:00–17:00、20:00–03:00 65折；庫存請開 OPENPOINT i珍食地圖",
+  },
+  {
+    brand: "PXMart",
+    match: /全聯|px\s?mart/i,
+    label: "6/8折",
+    note: "惜食地圖 18:00–22:00；庫存請開 PX Pay 查詢",
+  },
+  {
+    brand: "HiLife",
+    match: /萊爾富|hi-?life/i,
+    label: "7折",
+    note: "惜福食堂 17:00–24:00 7折；庫存請至門市查看貼標",
+  },
+  {
+    brand: "OKmart",
+    match: /ok超商|ok\s?mart/i,
+    label: "6折",
+    note: "午後6折惜食光 16:30–23:00；庫存請至門市查看貼標",
+  },
+];
+
+let osmCache = { key: "", at: 0, stores: [] };
+
+async function fetchOsmStores(lat, lng, radius) {
+  const key = `${lat.toFixed(3)},${lng.toFixed(3)},${radius}`;
+  if (osmCache.key === key && Date.now() - osmCache.at < 10 * 60 * 1000) {
+    return osmCache.stores;
+  }
+  const query =
+    `[out:json][timeout:15];(` +
+    `node["shop"~"convenience|supermarket"](around:${radius},${lat},${lng});` +
+    `way["shop"~"convenience|supermarket"](around:${radius},${lat},${lng});` +
+    `);out center tags;`;
+  const data = await fetchJson(
+    "https://overpass-api.de/api/interpreter",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": "food-radar/1.0 (personal project)",
+      },
+      body: "data=" + encodeURIComponent(query),
+    },
+    12000
+  );
+  const seen = new Set();
+  const stores = [];
+  for (const el of data.elements || []) {
+    const tags = el.tags || {};
+    const text = `${tags.brand || ""} ${tags.name || ""} ${tags.operator || ""}`;
+    const conf = STATIC_BRANDS.find((b) => b.match.test(text));
+    if (!conf) continue;
+    const sLat = el.lat ?? el.center?.lat;
+    const sLng = el.lon ?? el.center?.lon;
+    if (!Number.isFinite(sLat) || !Number.isFinite(sLng)) continue;
+    const dedupe = `${conf.brand}:${sLat.toFixed(4)},${sLng.toFixed(4)}`;
+    if (seen.has(dedupe)) continue;
+    seen.add(dedupe);
+    const address =
+      tags["addr:full"] ||
+      [tags["addr:city"], tags["addr:district"], tags["addr:street"], tags["addr:housenumber"]]
+        .filter(Boolean)
+        .join("") ||
+      "";
+    stores.push({
+      id: `osm-${el.type}-${el.id}`,
+      brand: conf.brand,
+      name: tags.name || conf.brand,
+      address,
+      hours: tags.opening_hours || "",
+      lat: sLat,
+      lng: sLng,
+      distM: Math.round(haversineMeters(lat, lng, sLat, sLng)),
+      items: [],
+      note: conf.note,
+      label: conf.label,
+      static: true,
+    });
+  }
+  stores.sort((a, b) => a.distM - b.distM);
+  osmCache = { key, at: Date.now(), stores };
+  return stores;
+}
+
 /* ---------------- Handler ---------------- */
 export async function handler(event) {
   if (event.httpMethod === "OPTIONS") {
@@ -284,28 +380,38 @@ export async function handler(event) {
   const safeRadius =
     Number.isFinite(radiusNum) && radiusNum > 0 ? Math.min(radiusNum, 10000) : 2000;
 
-  const sources = { family: "ok", seven: "ok", pxmart: "app_only", hilife: "in_store_only", okmart: "in_store_only" };
-  const jobs = [
+  const sources = { family: "ok", seven: "ok", pxmart: "app_only", hilife: "in_store_only", okmart: "in_store_only", static: "osm_ok" };
+  const midV = process.env.MID_V;
+  const [familyStores, sevenLive, osmStores] = await Promise.all([
     fetchFamilyStores(latNum, lngNum, safeRadius).catch((e) => {
       sources.family = `error: ${e.message}`;
       return [];
     }),
-  ];
-  const midV = process.env.MID_V;
-  if (midV) {
-    jobs.push(
-      fetchSevenStores(latNum, lngNum, safeRadius, midV).catch((e) => {
-        sources.seven = `error: ${e.message}`;
-        return [];
-      })
-    );
-  } else {
-    sources.seven = "not_configured";
-    jobs.push(Promise.resolve([]));
-  }
+    midV
+      ? fetchSevenStores(latNum, lngNum, safeRadius, midV).catch((e) => {
+          sources.seven = `error: ${e.message}`;
+          return null;
+        })
+      : Promise.resolve(null),
+    fetchOsmStores(latNum, lngNum, safeRadius).catch((e) => {
+      sources.static = `error: ${e.message}`;
+      return [];
+    }),
+  ]);
 
-  const [familyStores, sevenStores] = await Promise.all(jobs);
-  const stores = [...sevenStores, ...familyStores].sort((a, b) => a.distM - b.distM);
+  let sevenStores;
+  if (sevenLive && sevenLive.length) {
+    sevenStores = sevenLive;
+    sources.seven = "ok";
+  } else {
+    // 未設定 MID_V 或即時查詢失敗：用 OSM 靜態門市（無庫存）
+    sevenStores = osmStores.filter((s) => s.brand === "7-ELEVEN");
+    sources.seven = midV ? sources.seven : "static_osm";
+  }
+  const otherStatic = osmStores.filter((s) => s.brand !== "7-ELEVEN");
+  const stores = [...sevenStores, ...familyStores, ...otherStatic].sort(
+    (a, b) => a.distM - b.distM
+  );
 
   return {
     statusCode: 200,
