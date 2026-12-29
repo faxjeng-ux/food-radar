@@ -1,6 +1,8 @@
 # 即期美食雷達 (food-radar)
 
-專為手機單手操作設計的 **7-ELEVEN（i珍食）** 與 **全家便利商店（友善食光）** 即期鮮食雷達單頁網頁應用程式（SPA）。
+專為手機單手操作設計的 **7-ELEVEN（i珍食）**、**全家便利商店（友善食光）** 與 **全聯（惜食地圖）** 即期鮮食雷達單頁網頁應用程式（SPA）。
+
+線上版：https://faxjeng-food-radar.netlify.app
 
 ---
 
@@ -108,9 +110,17 @@ npx serve . -l 8080
 
 ---
 
-## 🔌 未來串接即時超商 API 指引
+## 🔌 即時 API 串接狀態（2026-12-29）
 
-1. 使用 `mitmproxy`、`Reqable` 或參考 GitHub 開源專案，確認超商 App 查詢附近即期品的 Endpoint 與 Header / Token。
-2. 將請求邏輯寫入 `netlify/functions/food.js`，並將敏感 Token 存放在 Netlify 後台的 **Environment variables**。
-3. 回傳 JSON 格式需包含 `stores` 陣列（含 `id`、`brand`、`name`、`address`、`lat`、`lng`、`items`）。
-4. 開啟網頁 → 底部切換到「**設定**」→ 選擇「**自訂代理 API**」→ 填入 `/.netlify/functions/food` 並套用。
+`netlify/functions/food.js` 已串接，頁面預設使用即時 API 模式，失敗時自動退回展示資料：
+
+| 通路 | 狀態 | 說明 |
+| --- | --- | --- |
+| 全家 友善食光 | ✅ 即時 | `POST stamp.family.com.tw/api/maps/MapProductInfo`，免 Token，回傳附近門市＋品項庫存 |
+| 7-ELEVEN i珍食 | ⏳ 待憑證 | `lovefood.openpoint.com.tw/LoveFood/api/`，需 `MID_V` 換 Token。把 MID_V 設在 Netlify 環境變數 `MID_V`（Site settings → Environment variables）即可啟用，程式已寫好；切勿把 MID_V 寫進程式碼或公開倉庫。MID_V 會隨官方更新失效，需重新取得 |
+| 全聯 惜食地圖 | 📱 App 限定 | 僅在 PX Pay App 內（每日 18:00–22:00、6 折/8 折、六大生鮮類），無公開 Web API。頁面已加入全聯品牌、篩選與時段狀態，庫存請開 PX Pay 查詢；`sources.pxmart` 回傳 `app_only` |
+
+回傳格式：`{ updatedAt, center, sources: { family, seven, pxmart }, stores: [...] }`，
+stores 與前端一致（`brand`: `7-ELEVEN` / `FamilyMart` / `PXMart`）。
+
+> 以上皆為非官方公開介面，可能隨官方更新而失效；請勿高頻查詢，庫存以門市現場為準。

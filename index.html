@@ -89,6 +89,12 @@
         <span class="font-bold text-sky-300">全家</span>
         <span id="statusFamily">偵測中</span>
       </div>
+
+      <!-- 全聯 惜食地圖 狀態膠囊 -->
+      <div id="pillPx" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/30 text-[11px] font-medium text-rose-100">
+        <span class="font-bold text-rose-300">全聯</span>
+        <span id="statusPx">偵測中</span>
+      </div>
     </div>
   </header>
 
@@ -104,6 +110,7 @@
           <button data-filter="ALL" class="filter-chip shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-900 text-white transition active:scale-95">全部</button>
           <button data-filter="7-ELEVEN" class="filter-chip shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 transition active:scale-95">7-ELEVEN</button>
           <button data-filter="FamilyMart" class="filter-chip shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 transition active:scale-95">全家</button>
+          <button data-filter="PXMart" class="filter-chip shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 transition active:scale-95">全聯</button>
           <button data-filter="飯糰" class="filter-chip shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 transition active:scale-95">飯糰</button>
           <button data-filter="便當" class="filter-chip shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 transition active:scale-95">便當</button>
           <button data-filter="麵食" class="filter-chip shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 transition active:scale-95">麵食</button>
@@ -256,12 +263,12 @@
         <h2 class="text-sm font-bold text-slate-900">資料來源與代理 API</h2>
         <div class="grid grid-cols-2 gap-2">
           <label class="flex items-center justify-center gap-2 min-h-[44px] px-3 rounded-xl border border-slate-200 text-xs font-semibold cursor-pointer has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-50 has-[:checked]:text-emerald-800 transition">
-            <input type="radio" name="dataMode" value="demo" checked class="sr-only" />
+            <input type="radio" name="dataMode" value="demo" class="sr-only" />
             <span>展示模式 (模擬)</span>
           </label>
           <label class="flex items-center justify-center gap-2 min-h-[44px] px-3 rounded-xl border border-slate-200 text-xs font-semibold cursor-pointer has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-50 has-[:checked]:text-emerald-800 transition">
-            <input type="radio" name="dataMode" value="api" class="sr-only" />
-            <span>自訂代理 API</span>
+            <input type="radio" name="dataMode" value="api" checked class="sr-only" />
+            <span>即時 API（代理）</span>
           </label>
         </div>
 
@@ -487,6 +494,20 @@
           { name: "紅燒牛肉麵", category: "麵食", count: 1, price: 76, orig: 109, label: "7折" },
           { name: "招牌肉鬆沙拉三明治", category: "沙拉", count: 3, price: 25, orig: 35, label: "7折" }
         ]
+      },
+      {
+        id: "px-luzhu-demo",
+        brand: "PXMart",
+        name: "全聯 路竹店（展示）",
+        address: "高雄市路竹區（展示資料，實際庫存請於 18:00–22:00 開 PX Pay 惜食地圖）",
+        hours: "08:00–23:00",
+        lat: 22.8575,
+        lng: 120.2648,
+        items: [
+          { name: "即期蔬菜（展示）", category: "蔬菜", count: 5, price: null, orig: null, label: "6折" },
+          { name: "即期肉類（展示）", category: "肉類", count: 3, price: null, orig: null, label: "8折" },
+          { name: "調理熟食（展示）", category: "便當", count: 2, price: null, orig: null, label: "6折" }
+        ]
       }
     ];
 
@@ -500,7 +521,7 @@
       radiusKm: 2.0,
       filter: "ALL",
       expandedIds: new Set(),
-      dataMode: "demo",
+      dataMode: "api",
       apiUrl: "/.netlify/functions/food",
       stores: [...DEMO_STORES],
       favorites: JSON.parse(localStorage.getItem(FAV_STORAGE_KEY) || '["飯糰","便當"]'),
@@ -577,6 +598,12 @@
       } else {
         sf.textContent = "17:00 7折";
       }
+
+      // 全聯 惜食地圖 18:00–22:00（PX Pay App 內查詢，6折/8折）
+      const sp = document.getElementById("statusPx");
+      if (sp) {
+        sp.textContent = h >= 18 && h < 22 ? "惜食 6/8折中" : "18:00 惜食";
+      }
     }
 
     // =========================================================
@@ -618,7 +645,7 @@
         .map((store) => {
           const distM = haversineMeters(state.userLat, state.userLng, store.lat, store.lng);
           const matchingItems = (store.items || []).filter((item) => {
-            if (f === "ALL" || f === "7-ELEVEN" || f === "FamilyMart") return true;
+            if (f === "ALL" || f === "7-ELEVEN" || f === "FamilyMart" || f === "PXMart") return true;
             return item.category === f || item.name.includes(f);
           });
           const hasFav = matchingItems.some((item) => isFavoriteItem(item.name));
@@ -626,9 +653,8 @@
         })
         .filter((s) => {
           if (s.distM > maxM) return false;
-          if (f === "7-ELEVEN" && s.brand !== "7-ELEVEN") return false;
-          if (f === "FamilyMart" && s.brand !== "FamilyMart") return false;
-          if (f !== "ALL" && f !== "7-ELEVEN" && f !== "FamilyMart" && s.matchingItems.length === 0) return false;
+          if ((f === "7-ELEVEN" || f === "FamilyMart" || f === "PXMart") && s.brand !== f) return false;
+          if (f !== "ALL" && f !== "7-ELEVEN" && f !== "FamilyMart" && f !== "PXMart" && s.matchingItems.length === 0) return false;
           return true;
         })
         .sort((a, b) => a.distM - b.distM);
@@ -651,11 +677,15 @@
       container.innerHTML = stores
         .map((s) => {
           const isSeven = s.brand === "7-ELEVEN";
-          // 左側品牌色條：7-ELEVEN 橘綠 / 全家 藍綠
+          const isPx = s.brand === "PXMart";
+          // 左側品牌色條：7-ELEVEN 橘綠 / 全家 藍綠 / 全聯 紅藍
           const stripeClass = isSeven
             ? "bg-gradient-to-b from-orange-500 via-orange-500 to-emerald-500"
-            : "bg-gradient-to-b from-sky-500 via-sky-500 to-emerald-500";
-          const brandTextClass = isSeven ? "text-orange-700 bg-orange-50" : "text-sky-700 bg-sky-50";
+            : isPx
+              ? "bg-gradient-to-b from-rose-600 via-rose-600 to-sky-600"
+              : "bg-gradient-to-b from-sky-500 via-sky-500 to-emerald-500";
+          const brandTextClass = isSeven ? "text-orange-700 bg-orange-50" : isPx ? "text-rose-700 bg-rose-50" : "text-sky-700 bg-sky-50";
+          const brandLabel = isSeven ? "7-ELEVEN" : isPx ? "全聯" : "全家";
           const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
           const isExpanded = state.expandedIds.has(s.id);
 
@@ -684,8 +714,7 @@
                             ${item.name}
                           </div>
                           <div class="text-[11px] text-slate-500">
-                            <span class="line-through">$${item.orig}</span>
-                            <span class="font-bold text-emerald-700 ml-1">$${item.price}</span>
+                            ${item.orig ? `<span class="line-through">$${item.orig}</span><span class="font-bold text-emerald-700 ml-1">$${item.price}</span>` : `<span>價格以門市為準</span>`}
                             <span class="ml-1 text-[10px] px-1 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">${item.label}</span>
                           </div>
                         </div>
@@ -705,7 +734,7 @@
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
-                      <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${brandTextClass}">${isSeven ? "7-ELEVEN" : "全家"}</span>
+                      <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${brandTextClass}">${brandLabel}</span>
                       <span class="text-xs font-bold text-emerald-700">${formatDist(s.distM)}</span>
                       ${s.hasFav ? '<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white">命中偏愛</span>' : ""}
                     </div>
@@ -792,10 +821,11 @@
       const stores = getFilteredStores();
       stores.forEach((s) => {
         const isSeven = s.brand === "7-ELEVEN";
-        const bg = isSeven ? "bg-orange-500" : "bg-sky-500";
+        const isPx = s.brand === "PXMart";
+        const bg = isSeven ? "bg-orange-500" : isPx ? "bg-rose-600" : "bg-sky-500";
         const icon = L.divIcon({
           className: "",
-          html: `<div class="store-pin ${bg} ${s.hasFav ? "has-fav" : ""}">${isSeven ? "7-11" : "全家"}</div>`,
+          html: `<div class="store-pin ${bg} ${s.hasFav ? "has-fav" : ""}">${isSeven ? "7-11" : isPx ? "全聯" : "全家"}</div>`,
           iconSize: [34, 34],
           iconAnchor: [17, 17]
         });
@@ -808,6 +838,7 @@
 
     function openBottomSheet(s) {
       const isSeven = s.brand === "7-ELEVEN";
+      const isPx = s.brand === "PXMart";
       const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
       const pills = s.matchingItems
         .map((item) => {
@@ -820,7 +851,7 @@
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
             <div class="flex items-center gap-1.5">
-              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isSeven ? "bg-orange-100 text-orange-800" : "bg-sky-100 text-sky-800"}">${isSeven ? "7-ELEVEN" : "全家"}</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isSeven ? "bg-orange-100 text-orange-800" : isPx ? "bg-rose-100 text-rose-800" : "bg-sky-100 text-sky-800"}">${isSeven ? "7-ELEVEN" : isPx ? "全聯" : "全家"}</span>
               <span class="text-xs font-bold text-emerald-700">${formatDist(s.distM)}</span>
             </div>
             <div class="text-base font-bold text-slate-900 mt-1">${s.name}</div>
@@ -969,9 +1000,15 @@
         renderList();
         if (mapInitialized) renderMapMarkers();
         checkFavoritesAndNotify();
-        showToast("已成功載入代理 API 資料");
+        const src = data.sources || {};
+        const sevenNote = (src.seven === "not_configured" ? "；7-ELEVEN 待設定 MID_V" : "") + (src.pxmart === "app_only" ? "；全聯庫存請開 PX Pay（18–22時）" : "");
+        showToast(`即時資料已載入：${data.stores.length} 間門市${sevenNote}`);
       } catch (err) {
-        showToast(`API 連線失敗：${err.message}`);
+        state.stores = [...DEMO_STORES];
+        demoNotice.classList.remove("hidden");
+        renderList();
+        if (mapInitialized) renderMapMarkers();
+        showToast(`API 連線失敗，暫用展示資料：${err.message}`);
       }
     }
 
@@ -1090,7 +1127,7 @@
       renderFavorites();
       updateNotifyUI();
       updateCoordText();
-      renderList();
+      reloadStoreData();
     });
   </script>
 </body>
